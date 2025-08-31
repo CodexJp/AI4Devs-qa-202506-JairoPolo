@@ -1,0 +1,399 @@
+---
+globs: backend/**/*.ts,backend/**/*.js,*.yaml,*.yml
+description: Estándares para API REST y documentación
+---
+
+# API REST y Documentación
+
+## Especificación de API
+
+### Documentación Principal
+- **Especificación OpenAPI**: [api-spec.yaml](mdc:backend/api-spec.yaml)
+- **Swagger UI**: Disponible en desarrollo en `/api-docs`
+- **Modelo de Datos**: Documentado en [ModeloDatos.md](mdc:backend/ModeloDatos.md)
+
+### Estructura de Endpoints
+
+#### Convenciones de URL
+- **Base URL**: `http://localhost:3010`
+- **Versioning**: Usar prefijo `/api/v1` para futuras versiones
+- **Recursos**: Nombres en plural - `/candidates`, `/positions`
+- **IDs**: Usar parámetros de ruta - `/candidates/:id`
+
+```
+GET    /candidates          # Listar todos los candidatos
+POST   /candidates          # Crear nuevo candidato
+GET    /candidates/:id      # Obtener candidato específico
+PUT    /candidates/:id      # Actualizar candidato
+DELETE /candidates/:id      # Eliminar candidato
+
+GET    /positions           # Listar posiciones
+POST   /positions           # Crear nueva posición
+GET    /positions/:id       # Obtener posición específica
+```
+
+## Estándares de Controllers
+
+### Estructura de Controladores
+- **Ubicación**: [backend/src/presentation/controllers/](mdc:backend/src/presentation/controllers/)
+- **Naming**: `[entity]Controller.ts` - [candidateController.ts](mdc:backend/src/presentation/controllers/candidateController.ts)
+- **Testing**: Acompañar con `[entity]Controller.test.ts`
+
+### Implementación de Endpoints
+```typescript
+// ✅ Correcto - Estructura de controller
+import { Request, Response } from 'express';
+import { CandidateService } from '../../application/services/candidateService';
+
+export class CandidateController {
+    public static async getAllCandidates(req: Request, res: Response): Promise<void> {
+        try {
+            const candidates = await CandidateService.getAllCandidates();
+            res.status(200).json({
+                success: true,
+                data: candidates,
+                count: candidates.length
+            });
+        } catch (error) {
+            console.error('Error in getAllCandidates:', error);
+            res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor'
+            });
+        }
+    }
+    
+    public static async createCandidate(req: Request, res: Response): Promise<void> {
+        try {
+            const candidateData = req.body;
+            
+            // Validación básica
+            if (!candidateData.firstName || !candidateData.email) {
+                res.status(400).json({
+                    success: false,
+                    error: 'Nombre y email son requeridos'
+                });
+                return;
+            }
+            
+            const candidate = await CandidateService.addCandidate(candidateData);
+            
+            res.status(201).json({
+                success: true,
+                data: candidate,
+                message: 'Candidato creado exitosamente'
+            });
+        } catch (error) {
+            console.error('Error in createCandidate:', error);
+            
+            // Manejo específico de errores de validación
+            if (error.message.includes('Email')) {
+                res.status(400).json({
+                    success: false,
+                    error: error.message
+                });
+            } else {
+                res.status(500).json({
+                    success: false,
+                    error: 'Error interno del servidor'
+                });
+            }
+        }
+    }
+    
+    public static async getCandidateById(req: Request, res: Response): Promise<void> {
+        try {
+            const { id } = req.params;
+            const candidateId = parseInt(id, 10);
+            
+            if (isNaN(candidateId)) {
+                res.status(400).json({
+                    success: false,
+                    error: 'ID de candidato inválido'
+                });
+                return;
+            }
+            
+            const candidate = await CandidateService.getCandidateById(candidateId);
+            
+            if (!candidate) {
+                res.status(404).json({
+                    success: false,
+                    error: 'Candidato no encontrado'
+                });
+                return;
+            }
+            
+            res.status(200).json({
+                success: true,
+                data: candidate
+            });
+        } catch (error) {
+            console.error('Error in getCandidateById:', error);
+            res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor'
+            });
+        }
+    }
+}
+```
+
+## Formato de Respuestas
+
+### Estructura Estándar
+- **Éxito**: Status 200-299 con formato consistente
+- **Error**: Status 400-599 con mensaje descriptivo
+- **Paginación**: Incluir metadata cuando aplique
+
+```typescript
+// ✅ Respuestas de éxito
+interface SuccessResponse<T> {
+    success: true;
+    data: T;
+    message?: string;
+    count?: number;      // Para listas
+    pagination?: {       // Para paginación futura
+        page: number;
+        limit: number;
+        total: number;
+    };
+}
+
+// ✅ Respuestas de error
+interface ErrorResponse {
+    success: false;
+    error: string;
+    details?: string[];  // Para errores de validación múltiples
+    code?: string;       // Código de error específico
+}
+
+// Ejemplos:
+// GET /candidates - Lista de candidatos
+{
+    "success": true,
+    "data": [
+        {
+            "id": 1,
+            "firstName": "John",
+            "lastName": "Doe",
+            "email": "john.doe@example.com",
+            "createdAt": "2024-01-15T10:30:00Z"
+        }
+    ],
+    "count": 1
+}
+
+// POST /candidates - Candidato creado
+{
+    "success": true,
+    "data": {
+        "id": 1,
+        "firstName": "John",
+        "lastName": "Doe",
+        "email": "john.doe@example.com"
+    },
+    "message": "Candidato creado exitosamente"
+}
+
+// Error 400 - Datos inválidos
+{
+    "success": false,
+    "error": "Datos de entrada inválidos",
+    "details": [
+        "Email es requerido",
+        "Nombre debe tener al menos 2 caracteres"
+    ]
+}
+
+// Error 404 - Recurso no encontrado
+{
+    "success": false,
+    "error": "Candidato no encontrado",
+    "code": "CANDIDATE_NOT_FOUND"
+}
+```
+
+## Validación de Datos
+
+### Validación en Controladores
+- **VALIDAR** datos de entrada en controllers
+- **USAR** el validador del dominio: [validator.ts](mdc:backend/src/application/validator.ts)
+- **RETORNAR** errores específicos y útiles
+
+```typescript
+// ✅ Correcto - Validación robusta
+import { validateCandidateData } from '../application/validator';
+
+export class CandidateController {
+    public static async createCandidate(req: Request, res: Response): Promise<void> {
+        try {
+            const candidateData = req.body;
+            
+            // Validación usando el validador de dominio
+            const validationResult = validateCandidateData(candidateData);
+            
+            if (!validationResult.isValid) {
+                res.status(400).json({
+                    success: false,
+                    error: 'Datos de entrada inválidos',
+                    details: validationResult.errors
+                });
+                return;
+            }
+            
+            const candidate = await CandidateService.addCandidate(candidateData);
+            
+            res.status(201).json({
+                success: true,
+                data: candidate,
+                message: 'Candidato creado exitosamente'
+            });
+        } catch (error) {
+            // Manejo de errores...
+        }
+    }
+}
+```
+
+## Rutas y Middleware
+
+### Configuración de Rutas
+- **Ubicación**: [backend/src/routes/](mdc:backend/src/routes/)
+- **Naming**: `[entity]Routes.ts` - [candidateRoutes.ts](mdc:backend/src/routes/candidateRoutes.ts)
+- **Middleware**: Aplicar CORS, body parsing, logging
+
+```typescript
+// ✅ Correcto - Configuración de rutas
+import express from 'express';
+import { CandidateController } from '../presentation/controllers/candidateController';
+
+export const candidateRoutes = express.Router();
+
+// Middleware específico para candidatos (si es necesario)
+candidateRoutes.use((req, res, next) => {
+    console.log(`${req.method} ${req.path} - ${new Date().toISOString()}`);
+    next();
+});
+
+// Rutas de candidatos
+candidateRoutes.get('/', CandidateController.getAllCandidates);
+candidateRoutes.post('/', CandidateController.createCandidate);
+candidateRoutes.get('/:id', CandidateController.getCandidateById);
+candidateRoutes.put('/:id', CandidateController.updateCandidate);
+candidateRoutes.delete('/:id', CandidateController.deleteCandidate);
+
+// Rutas relacionadas
+candidateRoutes.get('/:id/applications', CandidateController.getCandidateApplications);
+candidateRoutes.post('/:id/applications', CandidateController.createCandidateApplication);
+```
+
+## Documentación OpenAPI
+
+### Actualización de api-spec.yaml
+- **MANTENER** [api-spec.yaml](mdc:backend/api-spec.yaml) actualizado con nuevos endpoints
+- **DOCUMENTAR** parámetros, responses y ejemplos
+- **INCLUIR** códigos de error posibles
+
+```yaml
+# ✅ Ejemplo de documentación endpoint
+paths:
+  /candidates:
+    post:
+      summary: Crear nuevo candidato
+      description: Crea un nuevo candidato en el sistema con la información proporcionada
+      tags:
+        - Candidates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateCreateRequest'
+            example:
+              firstName: "John"
+              lastName: "Doe"
+              email: "john.doe@example.com"
+              phone: "123-456-7890"
+              address: "123 Main St, City"
+      responses:
+        '201':
+          description: Candidato creado exitosamente
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Candidate'
+        '400':
+          description: Datos de entrada inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Error interno del servidor
+```
+
+## Manejo de Archivos
+
+### Upload de CVs
+- **Directorio**: `/uploads` para archivos subidos
+- **Validación**: Tipos de archivo permitidos (PDF, DOC, DOCX)
+- **Seguridad**: Sanitizar nombres de archivos
+
+```typescript
+// ✅ Manejo de uploads (basado en fileUploadService.ts)
+import multer from 'multer';
+import path from 'path';
+
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        cb(null, 'uploads/');
+    },
+    filename: (req, file, cb) => {
+        const timestamp = Date.now();
+        const ext = path.extname(file.originalname);
+        cb(null, `${timestamp}-cv${ext}`);
+    }
+});
+
+const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+    const allowedTypes = ['.pdf', '.doc', '.docx'];
+    const ext = path.extname(file.originalname).toLowerCase();
+    
+    if (allowedTypes.includes(ext)) {
+        cb(null, true);
+    } else {
+        cb(new Error('Tipo de archivo no permitido. Solo PDF, DOC y DOCX.'));
+    }
+};
+
+export const upload = multer({
+    storage,
+    fileFilter,
+    limits: {
+        fileSize: 5 * 1024 * 1024 // 5MB máximo
+    }
+});
+```
+
+## CORS y Seguridad
+
+### Configuración para Desarrollo
+```typescript
+// ✅ Configuración CORS para desarrollo
+import cors from 'cors';
+
+const corsOptions = {
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true
+};
+
+app.use(cors(corsOptions));
+```

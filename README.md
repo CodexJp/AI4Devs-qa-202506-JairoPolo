@@ -160,3 +160,95 @@ POST http://localhost:3010/candidates
 }
 ```
 
+## Pruebas E2E con Cypress
+
+Este proyecto incluye una suite completa de pruebas end-to-end usando Cypress para validar la funcionalidad del tablero Kanban de gestión de candidatos.
+
+### 🎯 **Cobertura de Pruebas**
+
+Las pruebas E2E validan los siguientes escenarios principales:
+
+- **Carga del tablero**: Verificación de título, columnas y distribución de candidatos
+- **Movimiento de candidatos**: Funcionalidad drag & drop entre etapas de entrevista
+- **Persistencia de datos**: Validación de que los cambios se guardan correctamente
+- **Manejo de errores**: Respuesta del sistema ante fallos de red
+- **Flujos independientes**: Validación de workflows por posición (Senior Full-Stack vs Data Scientist)
+
+### 📋 **Prerequisites**
+
+Antes de ejecutar las pruebas E2E, asegúrate de que todos los servicios estén funcionando:
+
+```bash
+# 1. Base de datos PostgreSQL
+docker compose up -d
+
+# 2. Backend en puerto 3010
+cd backend
+npm run dev
+
+# 3. Frontend en puerto 3000  
+cd frontend
+npm start
+
+# 4. Datos de prueba cargados
+cd backend
+npx tsx prisma/seed.ts
+```
+
+### 🚀 **Ejecutar Pruebas E2E**
+
+```bash
+cd frontend
+
+# Modo interactivo (recomendado para desarrollo)
+npm run cy:open
+
+# Modo headless (para CI/CD)
+npm run cy:run:headless
+
+# Ejecutar archivo específico
+npm run cy:run -- --spec "cypress/integration/position-board.spec.js"
+
+# Debug con ventana del navegador
+npm run cy:run -- --spec "cypress/integration/candidate-movement.spec.js" --headed
+```
+
+### 📊 **Estado de la Suite de Pruebas**
+
+```
+cypress/integration/
+├── position-board.spec.js         # ✅ 9/9 - Carga de páginas y navegación
+├── candidate-movement.spec.js     # ✅ 10/10 - Funcionalidad drag & drop  
+└── data-scientist-validation.spec.js # ✅ 7/7 - Workflow Data Scientist
+```
+
+### 🛠️ **Comandos Personalizados**
+
+- **`cy.setupDatabase()`**: Reinicia la base de datos con datos de prueba
+- **`cy.visitPosition(id)`**: Navega a una posición específica
+- **`cy.dragCandidate(name, column, options)`**: Mueve candidatos entre etapas
+- **`cy.verifyCandidateDistribution(distribution)`**: Valida distribución de candidatos
+
+### 📚 **Documentación Detallada**
+
+Para información completa sobre configuración, troubleshooting y desarrollo de nuevas pruebas, consulta:
+
+- `frontend/cypress/README.md` - Guía completa de setup y mantenimiento
+- `documentation/testing/gherkin-to-cypress-mapping.md` - Mapeo directo de escenarios a código  
+- `documentation/testing/beginner-guide.md` - Guía para principiantes en Cypress/JavaScript
+- `documentation/prd/user-stories.md` - Escenarios Gherkin originales
+
+### 🐛 **Troubleshooting Rápido**
+
+```bash
+# Verificar servicios activos
+curl http://localhost:3010/positions/1/candidates  # Backend OK
+curl -I http://localhost:3000                      # Frontend OK
+
+# Resetear datos de prueba
+npx tsx backend/prisma/seed.ts
+
+# Ver logs de pruebas
+npm run cy:run -- --headed  # Ejecutar con ventana visible
+```
+

@@ -1,0 +1,377 @@
+---
+alwaysApply: true
+description: Modelo de datos y esquema de base de datos del proyecto LTI
+---
+
+# Modelo de Datos LTI - Sistema de Gestión de Candidatos
+
+## Descripción del Sistema
+
+El sistema LTI es una plataforma de gestión de candidatos y entrevistas que facilita la administración de procesos de selección de personal. Gestiona información de candidatos, sus experiencias laborales y académicas, posiciones abiertas en empresas y procesos de entrevistas completos.
+
+## Documentación de Referencia
+
+- **Esquema Prisma**: [schema.prisma](mdc:backend/prisma/schema.prisma)
+- **Modelo de Datos Completo**: [ModeloDatos.md](mdc:backend/ModeloDatos.md)
+- **Migraciones**: [backend/prisma/migrations/](mdc:backend/prisma/migrations/)
+
+## Entidades Principales
+
+### 1. Candidate (Candidato) - Entidad Central
+```typescript
+// Modelo de dominio principal
+interface Candidate {
+    id: number;                    // PK autoincremental
+    firstName: string;             // VarChar(100)
+    lastName: string;              // VarChar(100)
+    email: string;                 // VarChar(255) UNIQUE
+    phone?: string;                // VarChar(15)
+    address?: string;              // VarChar(100)
+    
+    // Relaciones 1:N
+    educations: Education[];       // Un candidato puede tener múltiples educaciones
+    workExperiences: WorkExperience[]; // Un candidato puede tener múltiples experiencias
+    resumes: Resume[];             // Un candidato puede tener múltiples CVs
+    applications: Application[];   // Un candidato puede aplicar a múltiples posiciones
+}
+```
+
+**Reglas de Negocio:**
+- El email debe ser único en todo el sistema
+- Candidato es la raíz del agregado que contiene Education, WorkExperience y Resume
+- Todas las operaciones sobre entidades relacionadas deben pasar por Candidate
+
+### 2. Education (Educación) - Value Object/Entidad Dependiente
+```typescript
+interface Education {
+    id: number;                    // PK autoincremental
+    institution: string;           // VarChar(100) - Institución educativa
+    title: string;                 // VarChar(250) - Título obtenido
+    startDate: Date;              // Fecha de inicio
+    endDate?: Date;               // Fecha de finalización (opcional)
+    candidateId: number;          // FK - Referencia al candidato
+}
+```
+
+### 3. WorkExperience (Experiencia Laboral) - Value Object/Entidad Dependiente
+```typescript
+interface WorkExperience {
+    id: number;                    // PK autoincremental
+    company: string;               // VarChar(100) - Empresa
+    position: string;              // VarChar(100) - Cargo ocupado
+    description?: string;          // VarChar(200) - Descripción del trabajo
+    startDate: Date;              // Fecha de inicio
+    endDate?: Date;               // Fecha de finalización (opcional)
+    candidateId: number;          // FK - Referencia al candidato
+}
+```
+
+### 4. Resume (Currículum) - Entidad Dependiente
+```typescript
+interface Resume {
+    id: number;                    // PK autoincremental
+    filePath: string;              // VarChar(500) - Ruta del archivo
+    fileType: string;              // VarChar(50) - Tipo de archivo (PDF, DOC, etc.)
+    uploadDate: Date;             // Fecha de subida
+    candidateId: number;          // FK - Referencia al candidato
+}
+```
+
+## Entidades de Empresa y Posiciones
+
+### 5. Company (Empresa)
+```typescript
+interface Company {
+    id: number;                    // PK autoincremental
+    name: string;                  // UNIQUE - Nombre de la empresa
+    
+    // Relaciones 1:N
+    employees: Employee[];         // Empleados de la empresa
+    positions: Position[];         // Posiciones abiertas
+}
+```
+
+### 6. Employee (Empleado)
+```typescript
+interface Employee {
+    id: number;                    // PK autoincremental
+    companyId: number;            // FK - Referencia a la empresa
+    name: string;                 // Nombre del empleado
+    email: string;                // UNIQUE - Email del empleado
+    role: string;                 // Rol en la empresa
+    isActive: boolean;            // default(true) - Estado activo
+    
+    // Relaciones
+    interviews: Interview[];       // Entrevistas que conduce
+}
+```
+
+### 7. Position (Posición/Trabajo)
+```typescript
+interface Position {
+    id: number;                    // PK autoincremental
+    companyId: number;            // FK - Empresa que ofrece la posición
+    interviewFlowId: number;      // FK - Flujo de entrevistas asociado
+    title: string;                // Título de la posición
+    description: string;          // Descripción breve
+    status: string;               // default('Draft') - Estado de la posición
+    isVisible: boolean;           // default(false) - Visibilidad pública
+    location?: string;            // Ubicación del trabajo
+    jobDescription?: string;      // Descripción completa del trabajo
+    requirements?: string;        // Requisitos necesarios
+    responsibilities?: string;    // Responsabilidades del puesto
+    salaryMin?: number;           // Salario mínimo (float)
+    salaryMax?: number;           // Salario máximo (float)
+    employmentType?: string;      // Tipo de empleo (tiempo completo, etc.)
+    benefits?: string;            // Beneficios ofrecidos
+    companyDescription?: string;  // Descripción de la empresa
+    applicationDeadline?: Date;   // Fecha límite para aplicar
+    contactInfo?: string;         // Información de contacto
+    
+    // Relaciones
+    applications: Application[];   // Aplicaciones a esta posición
+}
+```
+
+## Entidades de Proceso de Entrevistas
+
+### 8. InterviewFlow (Flujo de Entrevista)
+```typescript
+interface InterviewFlow {
+    id: number;                    // PK autoincremental
+    description: string;          // Descripción del flujo
+    
+    // Relaciones
+    interviewSteps: InterviewStep[]; // Pasos del flujo de entrevistas
+    positions: Position[];         // Posiciones que usan este flujo
+}
+```
+
+### 9. InterviewType (Tipo de Entrevista)
+```typescript
+interface InterviewType {
+    id: number;                    // PK autoincremental
+    name: string;                 // Nombre del tipo (ej: "Técnica", "HR", "Cultura")
+    description: string;          // Descripción del tipo de entrevista
+    
+    // Relaciones
+    interviewSteps: InterviewStep[]; // Pasos que usan este tipo
+}
+```
+
+### 10. InterviewStep (Paso de Entrevista)
+```typescript
+interface InterviewStep {
+    id: number;                    // PK autoincremental
+    interviewFlowId: number;      // FK - Flujo al que pertenece
+    interviewTypeId: number;      // FK - Tipo de entrevista
+    name: string;                 // Nombre del paso
+    orderIndex: number;           // Orden en el flujo (1, 2, 3...)
+    
+    // Relaciones
+    applications: Application[];   // Aplicaciones en este paso
+    interviews: Interview[];       // Entrevistas específicas de este paso
+}
+```
+
+## Entidades de Aplicación y Entrevistas
+
+### 11. Application (Aplicación) - Entidad Central del Proceso
+```typescript
+interface Application {
+    id: number;                    // PK autoincremental
+    positionId: number;           // FK - Posición a la que se aplica
+    candidateId: number;          // FK - Candidato que aplica
+    applicationDate: Date;        // Fecha de la aplicación
+    currentInterviewStep?: number; // FK - Paso actual en el proceso
+    notes?: string;               // Notas adicionales
+    
+    // Relaciones
+    interviews: Interview[];       // Entrevistas realizadas
+}
+```
+
+### 12. Interview (Entrevista) - Resultado Específico
+```typescript
+interface Interview {
+    id: number;                    // PK autoincremental
+    applicationId: number;        // FK - Aplicación asociada
+    interviewStepId: number;      // FK - Paso de entrevista específico
+    employeeId: number;           // FK - Empleado que entrevista
+    interviewDate: Date;          // Fecha y hora de la entrevista
+    result?: string;              // Resultado de la entrevista
+    score?: number;               // Puntuación numérica
+    notes?: string;               // Notas del entrevistador
+}
+```
+
+## Relaciones y Cardinalidades
+
+### Relaciones Principales
+```typescript
+// 1:N - Un candidato tiene múltiples elementos relacionados
+Candidate ||--o{ Education       // Un candidato puede tener múltiples estudios
+Candidate ||--o{ WorkExperience  // Un candidato puede tener múltiples trabajos
+Candidate ||--o{ Resume          // Un candidato puede tener múltiples CVs
+Candidate ||--o{ Application     // Un candidato puede aplicar a múltiples posiciones
+
+// 1:N - Una empresa tiene múltiples elementos
+Company ||--o{ Employee          // Una empresa tiene múltiples empleados
+Company ||--o{ Position          // Una empresa puede ofertar múltiples posiciones
+
+// 1:N - Flujo de entrevistas
+InterviewFlow ||--o{ InterviewStep    // Un flujo tiene múltiples pasos
+InterviewFlow ||--o{ Position         // Un flujo puede usarse en múltiples posiciones
+InterviewType ||--o{ InterviewStep    // Un tipo puede usarse en múltiples pasos
+
+// 1:N - Proceso de aplicación
+Position ||--o{ Application      // Una posición puede tener múltiples aplicaciones
+InterviewStep ||--o{ Application // Un paso puede tener múltiples aplicaciones en ese estado
+InterviewStep ||--o{ Interview   // Un paso puede tener múltiples entrevistas
+
+// 1:N - Entrevistas específicas
+Application ||--o{ Interview     // Una aplicación puede tener múltiples entrevistas
+Employee ||--o{ Interview        // Un empleado puede conducir múltiples entrevistas
+```
+
+## Reglas de Integridad y Validación
+
+### Constraints de Base de Datos
+- `Candidate.email` debe ser UNIQUE
+- `Employee.email` debe ser UNIQUE  
+- `Company.name` debe ser UNIQUE
+- `Employee.isActive` default `true`
+- `Position.status` default `'Draft'`
+- `Position.isVisible` default `false`
+
+### Reglas de Negocio para Implementación
+```typescript
+// ✅ Validaciones obligatorias en entidades
+class Candidate {
+    constructor(data: CandidateData) {
+        if (!data.email?.includes('@')) {
+            throw new Error('Email debe ser válido');
+        }
+        if (!data.firstName?.trim()) {
+            throw new Error('Nombre es requerido');
+        }
+        // Más validaciones...
+    }
+}
+
+// ✅ Integridad referencial en aplicaciones
+class Application {
+    constructor(data: ApplicationData) {
+        // Validar que la posición existe y está activa
+        // Validar que el candidato existe
+        // Validar fechas lógicas
+    }
+}
+
+// ✅ Orden secuencial en pasos de entrevista
+class InterviewStep {
+    static validateOrder(steps: InterviewStep[]): boolean {
+        const sortedSteps = steps.sort((a, b) => a.orderIndex - b.orderIndex);
+        return sortedSteps.every((step, index) => step.orderIndex === index + 1);
+    }
+}
+```
+
+## Queries Comunes y Patrones de Acceso
+
+### Consultas Típicas
+```typescript
+// ✅ Obtener candidato completo con relaciones
+const candidateWithDetails = await prisma.candidate.findUnique({
+    where: { id: candidateId },
+    include: {
+        educations: true,
+        workExperiences: true,
+        resumes: true,
+        applications: {
+            include: {
+                position: {
+                    include: { company: true }
+                },
+                interviews: {
+                    include: {
+                        interviewStep: true,
+                        employee: true
+                    }
+                }
+            }
+        }
+    }
+});
+
+// ✅ Posiciones activas con aplicaciones
+const activePositions = await prisma.position.findMany({
+    where: {
+        isVisible: true,
+        status: 'Active'
+    },
+    include: {
+        company: true,
+        interviewFlow: {
+            include: { interviewSteps: true }
+        },
+        applications: {
+            include: { candidate: true }
+        }
+    }
+});
+
+// ✅ Estado del proceso de entrevistas
+const applicationProgress = await prisma.application.findUnique({
+    where: { id: applicationId },
+    include: {
+        candidate: true,
+        position: {
+            include: {
+                interviewFlow: {
+                    include: { interviewSteps: { orderBy: { orderIndex: 'asc' } } }
+                }
+            }
+        },
+        interviews: {
+            include: {
+                interviewStep: true,
+                employee: true
+            }
+        }
+    }
+});
+```
+
+### Índices Recomendados
+```sql
+-- Índices para mejorar performance
+CREATE INDEX idx_candidate_email ON Candidate(email);
+CREATE INDEX idx_application_candidate ON Application(candidateId);
+CREATE INDEX idx_application_position ON Application(positionId);
+CREATE INDEX idx_interview_application ON Interview(applicationId);
+CREATE INDEX idx_position_company ON Position(companyId);
+CREATE INDEX idx_position_visible ON Position(isVisible, status);
+```
+
+## Migraciones y Versionado
+
+### Gestión de Cambios
+- **Usar Prisma Migrate**: `npx prisma migrate dev`
+- **Seed Data**: [seed.ts](mdc:backend/prisma/seed.ts) para datos iniciales
+- **Backup antes de migraciones**: Especialmente en producción
+
+### Comandos Útiles
+```bash
+# Generar migración
+npx prisma migrate dev --name add_new_field
+
+# Aplicar migraciones
+npx prisma migrate deploy
+
+# Reset completo (solo desarrollo)
+npx prisma migrate reset
+
+# Generar cliente actualizado
+npx prisma generate
+```

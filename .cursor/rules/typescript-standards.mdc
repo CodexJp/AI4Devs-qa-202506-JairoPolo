@@ -1,0 +1,143 @@
+---
+globs: *.ts,*.tsx
+description: Estándares de TypeScript para el proyecto LTI
+---
+
+# Estándares de TypeScript
+
+## Configuración Base
+
+Este proyecto utiliza TypeScript con configuraciones específicas para frontend y backend:
+- Backend: [tsconfig.json](mdc:backend/tsconfig.json) - target: es5, module: commonjs
+- Frontend: [tsconfig.json](mdc:frontend/tsconfig.json) - target: es5, module: esnext, jsx: react-jsx
+
+## Reglas de Codificación
+
+### 1. Tipado Estricto
+- **SIEMPRE** usar tipado explícito en parámetros de funciones y métodos públicos
+- **SIEMPRE** definir tipos de retorno para funciones públicas
+- **EVITAR** el uso de `any` - usar tipos específicos o `unknown` cuando sea necesario
+
+```typescript
+// ✅ Correcto
+export class Candidate {
+    constructor(data: CandidateData) { }
+    
+    public validateEmail(): boolean {
+        return this.email.includes('@');
+    }
+}
+
+// ❌ Incorrecto
+export class Candidate {
+    constructor(data: any) { }
+    
+    public validateEmail() {
+        return this.email.includes('@');
+    }
+}
+```
+
+### 2. Interfaces y Tipos
+- **USAR** interfaces para contratos públicos
+- **USAR** tipos para uniones y datos específicos
+- **PREFIJAR** interfaces con `I` solo cuando sea necesario para evitar conflictos
+
+```typescript
+// ✅ Correcto
+interface CandidateData {
+    firstName: string;
+    lastName: string;
+    email: string;
+    educations: Education[];
+}
+
+type CandidateStatus = 'active' | 'inactive' | 'pending';
+```
+
+### 3. Clases y Métodos
+- **USAR** modificadores de acceso explícitos (`public`, `private`, `protected`)
+- **IMPLEMENTAR** validación en constructores
+- **SEGUIR** convención PascalCase para clases
+- **SEGUIR** convención camelCase para métodos y propiedades
+
+```typescript
+// ✅ Correcto basado en el dominio existente
+export class Candidate {
+    public id?: number;
+    public firstName: string;
+    public lastName: string;
+    private email: string;
+    
+    constructor(data: CandidateData) {
+        this.validateData(data);
+        this.firstName = data.firstName;
+        this.lastName = data.lastName;
+        this.email = data.email;
+    }
+    
+    private validateData(data: CandidateData): void {
+        if (!data.email?.includes('@')) {
+            throw new Error('Email inválido');
+        }
+    }
+}
+```
+
+### 4. Imports y Exports
+- **USAR** imports nombrados cuando sea posible
+- **AGRUPAR** imports: bibliotecas externas primero, luego módulos internos
+- **USAR** exports nombrados para mayor claridad
+
+```typescript
+// ✅ Correcto
+import { Request, Response } from 'express';
+import { PrismaClient } from '@prisma/client';
+
+import { Candidate } from '../domain/models/Candidate';
+import { CandidateService } from '../application/services/candidateService';
+
+export { CandidateController };
+```
+
+### 5. Manejo de Errores
+- **USAR** tipos específicos para errores
+- **IMPLEMENTAR** manejo consistente de errores async/await
+- **PROPAGAR** errores adecuadamente en la cadena de llamadas
+
+```typescript
+// ✅ Correcto
+export class CandidateService {
+    public async addCandidate(candidateData: CandidateData): Promise<Candidate> {
+        try {
+            const candidate = new Candidate(candidateData);
+            return await this.repository.save(candidate);
+        } catch (error) {
+            throw new Error(`Error al crear candidato: ${error.message}`);
+        }
+    }
+}
+```
+
+### 6. Async/Await
+- **PREFERIR** async/await sobre Promises encadenadas
+- **SIEMPRE** manejar errores en funciones async
+- **USAR** tipos de retorno Promise<T> explícitos
+
+```typescript
+// ✅ Correcto
+public async findById(id: number): Promise<Candidate | null> {
+    try {
+        const data = await this.prisma.candidate.findUnique({ where: { id } });
+        return data ? new Candidate(data) : null;
+    } catch (error) {
+        throw new Error(`Error al buscar candidato: ${error.message}`);
+    }
+}
+```
+
+## Convenciones de Archivos
+- **USAR** PascalCase para archivos de clases: `Candidate.ts`
+- **USAR** camelCase para archivos de servicios: `candidateService.ts`
+- **USAR** kebab-case para componentes React: `AddCandidateForm.tsx` (si es un componente)
+- **MANTENER** extensión `.ts` para archivos backend, `.tsx` para componentes React

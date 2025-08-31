@@ -1,0 +1,86 @@
+---
+alwaysApply: true
+description: Guía de estructura del proyecto LTI - Sistema de Seguimiento de Talento
+---
+
+# Estructura del Proyecto LTI
+
+Este es un proyecto full-stack para un Sistema de Seguimiento de Talento (LTI) con arquitectura separada frontend/backend.
+
+## Arquitectura General
+
+- **Frontend**: Aplicación React con TypeScript ubicada en `frontend/`
+- **Backend**: API Express con TypeScript y Prisma ORM ubicada en `backend/`
+- **Base de datos**: PostgreSQL ejecutándose en Docker
+
+## Estructura de Directorios
+
+### Backend (`backend/`)
+- **Punto de entrada**: [index.ts](mdc:backend/src/index.ts)
+- **Configuración TypeScript**: [tsconfig.json](mdc:backend/tsconfig.json)
+- **Esquema de base de datos**: [schema.prisma](mdc:backend/prisma/schema.prisma)
+- **Documentación API**: [api-spec.yaml](mdc:backend/api-spec.yaml)
+
+#### Arquitectura DDD en `backend/src/`:
+- `domain/models/`: Entidades del dominio como [Candidate.ts](mdc:backend/src/domain/models/Candidate.ts), [Position.ts](mdc:backend/src/domain/models/Position.ts)
+- `application/services/`: Servicios de aplicación como [candidateService.ts](mdc:backend/src/application/services/candidateService.ts)
+- `presentation/controllers/`: Controladores como [candidateController.ts](mdc:backend/src/presentation/controllers/candidateController.ts)
+- `routes/`: Definiciones de rutas como [candidateRoutes.ts](mdc:backend/src/routes/candidateRoutes.ts)
+
+### Frontend (`frontend/`)
+- **Punto de entrada**: [index.tsx](mdc:frontend/src/index.tsx)
+- **Componente principal**: [App.tsx](mdc:frontend/src/App.tsx)
+- **Configuración TypeScript**: [tsconfig.json](mdc:frontend/tsconfig.json)
+
+#### Estructura en `frontend/src/`:
+- `components/`: Componentes React como [RecruiterDashboard.js](mdc:frontend/src/components/RecruiterDashboard.js)
+- `services/`: Servicios para comunicación con API como [candidateService.js](mdc:frontend/src/services/candidateService.js)
+- `assets/`: Recursos estáticos como [lti-logo.png](mdc:frontend/src/assets/lti-logo.png)
+
+## Buenas Prácticas Aplicadas
+
+Ver [ManifestoBuenasPracticas.md](mdc:backend/ManifestoBuenasPracticas.md) para:
+- Domain-Driven Design (DDD)
+- Principios SOLID
+- Principio DRY
+
+## Comandos de Desarrollo
+
+### Backend:
+```bash
+cd backend
+npm install
+npm run build
+npm start
+```
+
+### Frontend:
+```bash
+cd frontend
+npm install
+npm start
+```
+
+### Base de datos:
+```bash
+# 1. Verificar que la base de datos esté corriendo
+docker compose up -d
+cd backend
+npm install
+
+# 2. Aplicar migraciones
+npx prisma generate
+npx prisma migrate dev
+
+# 3. Ejecutar semillas
+npx tsx prisma/seed.ts
+
+# 4. Verificar datos (opcional)
+npx prisma studio
+```
+
+## Puertos
+- Backend: http://localhost:3010
+- Frontend: http://localhost:3000
+- PostgreSQL: localhost:5432
+- Prisma: http://localhost:5555

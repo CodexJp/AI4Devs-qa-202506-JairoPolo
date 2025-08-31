@@ -3,7 +3,32 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
-  // Create Companies
+  console.log('🌱 Iniciando seed de la base de datos...');
+  
+  await prisma.interview.deleteMany();
+  await prisma.application.deleteMany();
+  await prisma.interviewStep.deleteMany();
+  await prisma.position.deleteMany();
+  await prisma.interviewFlow.deleteMany();
+  await prisma.interviewType.deleteMany();
+  await prisma.resume.deleteMany();
+  await prisma.workExperience.deleteMany();
+  await prisma.education.deleteMany();
+  await prisma.candidate.deleteMany();
+  await prisma.employee.deleteMany();
+  await prisma.company.deleteMany();
+  
+  // Reset auto-increment sequences to start from 1
+  await prisma.$executeRawUnsafe('ALTER SEQUENCE "Company_id_seq" RESTART WITH 1');
+  await prisma.$executeRawUnsafe('ALTER SEQUENCE "InterviewFlow_id_seq" RESTART WITH 1');
+  await prisma.$executeRawUnsafe('ALTER SEQUENCE "Position_id_seq" RESTART WITH 1');
+  await prisma.$executeRawUnsafe('ALTER SEQUENCE "Candidate_id_seq" RESTART WITH 1');
+  await prisma.$executeRawUnsafe('ALTER SEQUENCE "InterviewType_id_seq" RESTART WITH 1');
+  await prisma.$executeRawUnsafe('ALTER SEQUENCE "InterviewStep_id_seq" RESTART WITH 1');
+  await prisma.$executeRawUnsafe('ALTER SEQUENCE "Employee_id_seq" RESTART WITH 1');
+  await prisma.$executeRawUnsafe('ALTER SEQUENCE "Application_id_seq" RESTART WITH 1');
+  await prisma.$executeRawUnsafe('ALTER SEQUENCE "Interview_id_seq" RESTART WITH 1');
+  
   const company1 = await prisma.company.create({
     data: {
       name: 'LTI',
@@ -189,6 +214,46 @@ async function main() {
     },
   });
 
+  const candidate4 = await prisma.candidate.create({
+    data: {
+      firstName: 'María',
+      lastName: 'Rodriguez',
+      email: 'maria.rodriguez@example.com',
+      phone: '9988776655',
+      address: '456 Oak Ave',
+      educations: {
+        create: [
+          {
+            institution: 'Universidad Nacional',
+            title: 'Licenciatura en Informática',
+            startDate: new Date('2018-03-01'),
+            endDate: new Date('2022-07-01'),
+          },
+        ],
+      },
+      workExperiences: {
+        create: [
+          {
+            company: 'StartupTech',
+            position: 'Frontend Developer',
+            description: 'Desarrollo de interfaces web con React',
+            startDate: new Date('2022-08-01'),
+            endDate: new Date('2023-12-01'),
+          },
+        ],
+      },
+      resumes: {
+        create: [
+          {
+            filePath: '/resumes/maria_rodriguez.pdf',
+            fileType: 'application/pdf',
+            uploadDate: new Date(),
+          },
+        ],
+      },
+    },
+  });
+
   // Create Interview Types
   const interviewType1 = await prisma.interviewType.create({
     data: {
@@ -237,6 +302,25 @@ async function main() {
       interviewFlowId: interviewFlow1.id,
       interviewTypeId: interviewType3.id,
       name: 'Manager Interview',
+      orderIndex: 3,
+    },
+  });
+
+  // Create Interview Steps for Data Science flow
+  const dataInterviewStep1 = await prisma.interviewStep.create({
+    data: {
+      interviewFlowId: interviewFlow2.id,
+      interviewTypeId: interviewType1.id,
+      name: 'HR Screening',
+      orderIndex: 1,
+    },
+  });
+
+  const dataInterviewStep2 = await prisma.interviewStep.create({
+    data: {
+      interviewFlowId: interviewFlow2.id,
+      interviewTypeId: interviewType2.id,
+      name: 'Data Analysis Challenge',
       orderIndex: 2,
     },
   });
@@ -251,7 +335,7 @@ async function main() {
     },
   });
 
-  const employee2 = await prisma.employee.create({
+  await prisma.employee.create({
     data: {
       companyId: company1.id,
       name: 'Bob Miller',
@@ -270,66 +354,89 @@ async function main() {
     },
   });
 
-  const application2 = await prisma.application.create({
+  await prisma.application.create({
     data: {
       positionId: position2.id,
-      candidateId: candidate1.id,
-      applicationDate: new Date(),
-      currentInterviewStep: interviewStep2.id,
+      candidateId: candidate2.id,
+      applicationDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
+      currentInterviewStep: dataInterviewStep2.id,
+      notes: 'Candidato ideal para el rol de Data Scientist',
     },
   });
 
   const application3 = await prisma.application.create({
     data: {
       positionId: position1.id,
-      candidateId: candidate2.id,
-      applicationDate: new Date(),
-      currentInterviewStep: interviewStep2.id,
+      candidateId: candidate3.id,
+      applicationDate: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
+      currentInterviewStep: interviewStep3.id,
+      notes: 'Pasó entrevistas anteriores, evaluación final',
     },
   });
 
   const application4 = await prisma.application.create({
     data: {
+      positionId: position2.id,
+      candidateId: candidate1.id,
+      applicationDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+      currentInterviewStep: dataInterviewStep1.id,
+      notes: 'Evaluando fit para análisis de datos',
+    },
+  });
+
+  await prisma.application.create({
+    data: {
       positionId: position1.id,
-      candidateId: candidate3.id,
-      applicationDate: new Date(),
+      candidateId: candidate4.id,
+      applicationDate: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
       currentInterviewStep: interviewStep1.id,
+      notes: 'Candidato recién aplicado, en screening inicial',
     },
   });
 
 
-  // Create Interviews
   await prisma.interview.createMany({
     data: [
       {
         applicationId: application1.id,
         interviewStepId: interviewStep1.id,
         employeeId: employee1.id,
-        interviewDate: new Date(),
+        interviewDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
         result: 'Passed',
         score: 5,
-        notes: 'Good technical skills',
-      },
-      {
-        applicationId: application2.id,
-        interviewStepId: interviewStep1.id,
-        employeeId: employee1.id,
-        interviewDate: new Date(),
-        result: 'Passed',
-        score: 5,
-        notes: 'Excellent data analysis skills',
+        notes: 'Muy sólido en fundamentos, avanza a técnica',
       },
       {
         applicationId: application3.id,
         interviewStepId: interviewStep1.id,
         employeeId: employee1.id,
-        interviewDate: new Date(),
+        interviewDate: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
         result: 'Passed',
         score: 4,
-        notes: 'Good technical skills',
+        notes: 'Buen perfil técnico, avanza a siguiente etapa',
+      },
+      {
+        applicationId: application3.id,
+        interviewStepId: interviewStep2.id,
+        employeeId: employee1.id,
+        interviewDate: new Date(Date.now() - 12 * 60 * 60 * 1000),
+        result: 'Passed',
+        score: 5,
+        notes: 'Excelentes skills técnicas, listo para manager interview',
+      },
+      {
+        applicationId: application4.id,
+        interviewStepId: dataInterviewStep1.id,
+        employeeId: employee1.id,
+        interviewDate: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
+        result: 'Passed',
+        score: 4,
+        notes: 'Buen fit para análisis de datos',
       }
     ],
   });
+
+  console.log('✅ Seed completado: 2 posiciones con aplicaciones y entrevistas');
 }
 
 main()

@@ -1,0 +1,231 @@
+---
+alwaysApply: true
+description: Principios DDD y SOLID aplicados en el proyecto LTI
+---
+
+# Principios DDD y SOLID
+
+Este proyecto sigue las mejores prácticas definidas en [ManifestoBuenasPracticas.md](mdc:backend/ManifestoBuenasPracticas.md).
+
+## Domain-Driven Design (DDD)
+
+### Estructura de Dominio
+- **Entidades**: Clases en [backend/src/domain/models/](mdc:backend/src/domain/models/) como [Candidate.ts](mdc:backend/src/domain/models/Candidate.ts)
+- **Servicios de Aplicación**: [backend/src/application/services/](mdc:backend/src/application/services/)
+- **Controladores**: [backend/src/presentation/controllers/](mdc:backend/src/presentation/controllers/)
+
+### Reglas de Implementación
+
+#### 1. Entidades del Dominio
+- **SIEMPRE** encapsular lógica de negocio dentro de las entidades
+- **USAR** constructores para validación de datos
+- **MANTENER** identidad única a través de `id`
+
+```typescript
+// ✅ Correcto - Entidad con lógica de negocio
+export class Candidate {
+    public id?: number;
+    public firstName: string;
+    public lastName: string;
+    
+    constructor(data: CandidateData) {
+        this.validateBusinessRules(data);
+        this.firstName = data.firstName;
+        this.lastName = data.lastName;
+        this.email = data.email;
+    }
+    
+    private validateBusinessRules(data: CandidateData): void {
+        if (!data.email?.includes('@')) {
+            throw new Error('Email debe ser válido');
+        }
+        if (!data.firstName?.trim()) {
+            throw new Error('Nombre es requerido');
+        }
+    }
+    
+    public getFullName(): string {
+        return `${this.firstName} ${this.lastName}`;
+    }
+}
+```
+
+#### 2. Agregados
+- **IDENTIFICAR** la raíz del agregado (ej: `Candidate` es raíz que contiene `Education`, `WorkExperience`)
+- **MANTENER** consistencia a través de la raíz del agregado
+- **EVITAR** referencias directas entre agregados
+
+```typescript
+// ✅ Correcto - Candidato como raíz de agregado
+export class Candidate {
+    public educations: Education[] = [];
+    public workExperiences: WorkExperience[] = [];
+    
+    public addEducation(education: Education): void {
+        this.validateEducation(education);
+        this.educations.push(education);
+    }
+    
+    private validateEducation(education: Education): void {
+        // Lógica de validación específica del dominio
+    }
+}
+```
+
+#### 3. Value Objects
+- **CREAR** objetos inmutables para conceptos sin identidad
+- **IMPLEMENTAR** igualdad por valor, no por referencia
+
+```typescript
+// ✅ Ejemplo de Value Object
+export class Email {
+    private readonly value: string;
+    
+    constructor(email: string) {
+        if (!this.isValid(email)) {
+            throw new Error('Email inválido');
+        }
+        this.value = email;
+    }
+    
+    public getValue(): string {
+        return this.value;
+    }
+    
+    private isValid(email: string): boolean {
+        return email.includes('@') && email.includes('.');
+    }
+    
+    public equals(other: Email): boolean {
+        return this.value === other.value;
+    }
+}
+```
+
+## Principios SOLID
+
+### S - Single Responsibility Principle (SRP)
+- **UNA SOLA** responsabilidad por clase
+- **SEPARAR** lógica de negocio de acceso a datos
+
+```typescript
+// ✅ Correcto - Responsabilidad única
+export class CandidateService {
+    constructor(private repository: CandidateRepository) {}
+    
+    public async addCandidate(candidateData: CandidateData): Promise<Candidate> {
+        // Solo lógica de aplicación, no acceso a datos
+        const candidate = new Candidate(candidateData);
+        return await this.repository.save(candidate);
+    }
+}
+
+export class CandidateRepository {
+    // Solo responsable del acceso a datos
+    public async save(candidate: Candidate): Promise<Candidate> {
+        // Lógica de persistencia
+    }
+}
+```
+
+### O - Open/Closed Principle (OCP)
+- **EXTENDER** funcionalidad mediante herencia o composición
+- **EVITAR** modificar clases existentes
+
+```typescript
+// ✅ Correcto - Extensible sin modificación
+export interface NotificationService {
+    send(message: string, recipient: string): Promise<void>;
+}
+
+export class EmailNotificationService implements NotificationService {
+    public async send(message: string, recipient: string): Promise<void> {
+        // Implementación de email
+    }
+}
+
+// Extensión sin modificar código existente
+export class SMSNotificationService implements NotificationService {
+    public async send(message: string, recipient: string): Promise<void> {
+        // Implementación de SMS
+    }
+}
+```
+
+### L - Liskov Substitution Principle (LSP)
+- **ASEGURAR** que las subclases puedan reemplazar a sus clases base
+- **MANTENER** contratos de la clase base
+
+### I - Interface Segregation Principle (ISP)
+- **CREAR** interfaces específicas y pequeñas
+- **EVITAR** interfaces gigantes que fuercen implementaciones innecesarias
+
+```typescript
+// ✅ Correcto - Interfaces segregadas
+export interface Readable {
+    read(): Promise<any>;
+}
+
+export interface Writable {
+    write(data: any): Promise<void>;
+}
+
+export interface Deletable {
+    delete(id: number): Promise<void>;
+}
+
+// Clases implementan solo lo que necesitan
+export class ReadOnlyRepository implements Readable {
+    public async read(): Promise<any> { /* implementación */ }
+}
+```
+
+### D - Dependency Inversion Principle (DIP)
+- **DEPENDER** de abstracciones, no de implementaciones concretas
+- **USAR** inyección de dependencias
+
+```typescript
+// ✅ Correcto - Dependencia de abstracción
+export interface DatabaseClient {
+    save(entity: any): Promise<any>;
+    findById(id: number): Promise<any>;
+}
+
+export class CandidateService {
+    constructor(private database: DatabaseClient) {}
+    
+    public async addCandidate(data: CandidateData): Promise<Candidate> {
+        const candidate = new Candidate(data);
+        return await this.database.save(candidate);
+    }
+}
+```
+
+## Principio DRY (Don't Repeat Yourself)
+
+- **EXTRAER** lógica común en funciones/clases reutilizables
+- **CREAR** utilidades para validaciones comunes
+- **EVITAR** duplicación de código entre servicios
+
+```typescript
+// ✅ Correcto - Lógica común extraída
+export class ValidationUtils {
+    public static validateEmail(email: string): boolean {
+        return email.includes('@') && email.includes('.');
+    }
+    
+    public static validateRequired(value: string, fieldName: string): void {
+        if (!value?.trim()) {
+            throw new Error(`${fieldName} es requerido`);
+        }
+    }
+}
+
+// Uso en múltiples entidades
+export class Candidate {
+    constructor(data: CandidateData) {
+        ValidationUtils.validateRequired(data.firstName, 'Nombre');
+        ValidationUtils.validateEmail(data.email);
+    }
+}
+```

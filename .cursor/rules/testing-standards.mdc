@@ -1,0 +1,300 @@
+---
+globs: *.test.ts,*.test.tsx,*.spec.ts,*.spec.tsx
+description: Estándares de testing para el proyecto LTI
+---
+
+# Estándares de Testing
+
+## Configuración de Testing
+
+### Backend
+- **Framework**: Jest configurado en [jest.config.js](mdc:backend/jest.config.js)
+- **Comando**: `npm test`
+- **Archivos existentes**: [candidateService.test.ts](mdc:backend/src/application/services/candidateService.test.ts), [candidateController.test.ts](mdc:backend/src/presentation/controllers/candidateController.test.ts)
+
+### Frontend
+- **Framework**: Jest + React Testing Library
+- **Comando**: `npm test`
+- **Configuración**: Custom jest.config.js
+
+## Convenciones de Archivos de Test
+
+### Naming Convention
+- **Backend**: `[nombre].test.ts` junto al archivo source
+- **Frontend**: `[ComponentName].test.tsx` junto al componente
+- **Ubicación**: Mismo directorio que el archivo a testear
+
+### Estructura de Archivos
+```
+src/
+├── application/
+│   └── services/
+│       ├── candidateService.ts
+│       └── candidateService.test.ts
+├── presentation/
+│   └── controllers/
+│       ├── candidateController.ts
+│       └── candidateController.test.ts
+```
+
+## Estándares de Testing
+
+### 1. Estructura de Tests
+- **USAR** patrón AAA (Arrange, Act, Assert)
+- **AGRUPAR** tests relacionados con `describe`
+- **USAR** nombres descriptivos que expliquen el comportamiento
+
+```typescript
+// ✅ Correcto
+describe('CandidateService', () => {
+    describe('addCandidate', () => {
+        it('should create a new candidate with valid data', async () => {
+            // Arrange
+            const candidateData = {
+                firstName: 'John',
+                lastName: 'Doe',
+                email: 'john.doe@example.com'
+            };
+            
+            // Act
+            const result = await candidateService.addCandidate(candidateData);
+            
+            // Assert
+            expect(result).toBeDefined();
+            expect(result.firstName).toBe('John');
+            expect(result.email).toBe('john.doe@example.com');
+        });
+        
+        it('should throw error when email is invalid', async () => {
+            // Arrange
+            const invalidData = {
+                firstName: 'John',
+                lastName: 'Doe',
+                email: 'invalid-email'
+            };
+            
+            // Act & Assert
+            await expect(candidateService.addCandidate(invalidData))
+                .rejects.toThrow('Email debe ser válido');
+        });
+    });
+});
+```
+
+### 2. Mocking y Stubbing
+- **MOCKEAR** dependencias externas (base de datos, APIs)
+- **USAR** Jest mocks para servicios
+- **CREAR** factories para datos de test
+
+```typescript
+// ✅ Correcto - Mock de dependencias
+import { CandidateService } from './candidateService';
+import { CandidateRepository } from './candidateRepository';
+
+jest.mock('./candidateRepository');
+
+describe('CandidateService', () => {
+    let candidateService: CandidateService;
+    let mockRepository: jest.Mocked<CandidateRepository>;
+    
+    beforeEach(() => {
+        mockRepository = new CandidateRepository() as jest.Mocked<CandidateRepository>;
+        candidateService = new CandidateService(mockRepository);
+    });
+    
+    it('should call repository save method', async () => {
+        // Arrange
+        const candidateData = createValidCandidateData();
+        mockRepository.save.mockResolvedValue(createMockCandidate());
+        
+        // Act
+        await candidateService.addCandidate(candidateData);
+        
+        // Assert
+        expect(mockRepository.save).toHaveBeenCalledTimes(1);
+        expect(mockRepository.save).toHaveBeenCalledWith(
+            expect.objectContaining({
+                firstName: candidateData.firstName,
+                email: candidateData.email
+            })
+        );
+    });
+});
+
+// Test Data Factories
+function createValidCandidateData() {
+    return {
+        firstName: 'John',
+        lastName: 'Doe',
+        email: 'john.doe@example.com',
+        phone: '123-456-7890'
+    };
+}
+
+function createMockCandidate() {
+    return {
+        id: 1,
+        ...createValidCandidateData(),
+        createdAt: new Date()
+    };
+}
+```
+
+### 3. Testing de Controllers
+- **TESTEAR** endpoints HTTP
+- **VERIFICAR** status codes y response structure
+- **MOCKEAR** servicios de aplicación
+
+```typescript
+// ✅ Correcto - Testing de controllers
+import request from 'supertest';
+import express from 'express';
+import { candidateController } from './candidateController';
+
+const app = express();
+app.use(express.json());
+app.post('/candidates', candidateController.addCandidate);
+
+describe('CandidateController', () => {
+    describe('POST /candidates', () => {
+        it('should return 201 when candidate is created successfully', async () => {
+            // Arrange
+            const candidateData = {
+                firstName: 'John',
+                lastName: 'Doe',
+                email: 'john.doe@example.com'
+            };
+            
+            // Act
+            const response = await request(app)
+                .post('/candidates')
+                .send(candidateData);
+            
+            // Assert
+            expect(response.status).toBe(201);
+            expect(response.body).toHaveProperty('id');
+            expect(response.body.firstName).toBe('John');
+        });
+        
+        it('should return 400 when data is invalid', async () => {
+            // Arrange
+            const invalidData = {
+                firstName: '',
+                email: 'invalid-email'
+            };
+            
+            // Act
+            const response = await request(app)
+                .post('/candidates')
+                .send(invalidData);
+            
+            // Assert
+            expect(response.status).toBe(400);
+            expect(response.body).toHaveProperty('error');
+        });
+    });
+});
+```
+
+### 4. Testing de Componentes React
+- **USAR** React Testing Library
+- **TESTEAR** comportamiento del usuario, no implementación
+- **MOCKEAR** servicios API
+
+```typescript
+// ✅ Correcto - Testing de componentes React
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { AddCandidateForm } from './AddCandidateForm';
+import * as candidateService from '../services/candidateService';
+
+jest.mock('../services/candidateService');
+
+describe('AddCandidateForm', () => {
+    const mockAddCandidate = candidateService.addCandidate as jest.MockedFunction<typeof candidateService.addCandidate>;
+    
+    beforeEach(() => {
+        jest.clearAllMocks();
+    });
+    
+    it('should submit form with valid data', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        mockAddCandidate.mockResolvedValue({ id: 1 } as any);
+        
+        render(<AddCandidateForm />);
+        
+        // Act
+        await user.type(screen.getByLabelText(/nombre/i), 'John');
+        await user.type(screen.getByLabelText(/apellido/i), 'Doe');
+        await user.type(screen.getByLabelText(/email/i), 'john.doe@example.com');
+        await user.click(screen.getByRole('button', { name: /guardar/i }));
+        
+        // Assert
+        await waitFor(() => {
+            expect(mockAddCandidate).toHaveBeenCalledWith({
+                firstName: 'John',
+                lastName: 'Doe',
+                email: 'john.doe@example.com'
+            });
+        });
+    });
+    
+    it('should display error message when submission fails', async () => {
+        // Arrange
+        const user = userEvent.setup();
+        mockAddCandidate.mockRejectedValue(new Error('Email inválido'));
+        
+        render(<AddCandidateForm />);
+        
+        // Act
+        await user.type(screen.getByLabelText(/email/i), 'invalid-email');
+        await user.click(screen.getByRole('button', { name: /guardar/i }));
+        
+        // Assert
+        await waitFor(() => {
+            expect(screen.getByText(/email inválido/i)).toBeInTheDocument();
+        });
+    });
+});
+```
+
+## Cobertura de Tests
+
+### Objetivos Mínimos
+- **Servicios de aplicación**: 90%+ cobertura
+- **Controladores**: 85%+ cobertura  
+- **Modelos de dominio**: 80%+ cobertura
+- **Componentes React**: 70%+ cobertura
+
+### Comandos de Cobertura
+```bash
+# Backend
+cd backend && npm test -- --coverage
+
+# Frontend  
+cd frontend && npm test -- --coverage --watchAll=false
+```
+
+## Buenas Prácticas
+
+### 1. Tests Independientes
+- **EVITAR** dependencias entre tests
+- **LIMPIAR** estado entre tests con `beforeEach`/`afterEach`
+- **USAR** datos únicos para cada test
+
+### 2. Tests Legibles
+- **USAR** nombres descriptivos que expliquen el escenario
+- **MANTENER** tests simples y enfocados
+- **DOCUMENTAR** casos edge con comentarios
+
+### 3. Performance
+- **EVITAR** tests lentos innecesariamente
+- **PARALELIZAR** ejecución cuando sea posible
+- **USAR** mocks para operaciones externas
+
+### 4. Casos de Prueba Críticos
+- **SIEMPRE** testear casos happy path
+- **TESTEAR** casos de error y validación
+- **INCLUIR** casos edge y límites
+- **VERIFICAR** integración entre capas
